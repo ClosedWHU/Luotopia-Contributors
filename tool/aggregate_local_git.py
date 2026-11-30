@@ -19,6 +19,20 @@ SOURCE_EXTENSIONS = {
 }
 EXCLUDED_PARTS = {'.dart_tool', '.git', 'build', 'coverage', 'generated', 'node_modules', 'vendor', 'Pods', 'dist'}
 EXCLUDED_NAMES = {'pubspec.lock', 'package-lock.json', 'yarn.lock', 'pnpm-lock.yaml'}
+# Regenerated outputs and upstream distributions are excluded in both test scopes.
+GENERATED_PREFIXES = ('lib/core/api_client/', 'packages/luotopia_course_api/')
+GENERATED_SUFFIXES = ('.g.dart', '.freezed.dart')
+GENERATED_NAMES = {'oss_licenses.dart', 'generated_plugin_registrant.cc',
+                   'generated_plugin_registrant.h', 'GeneratedPluginRegistrant.swift',
+                   'GeneratedPluginRegistrant.h', 'GeneratedPluginRegistrant.m',
+                   'GeneratedPluginRegistrant.java'}
+THIRD_PARTY_PREFIXES = ('packages/zikzak_inappwebview_macos/',)
+THIRD_PARTY_NAMES = {'hvigorw.js', 'hvigor-wrapper.js'}
+THIRD_PARTY_PATHS = {
+    'assets/webview/tianai/jsencrypt.js',
+    'assets/webview/tianai/crypto-js.min.js',
+    'assets/webview/tianai/tac.min.js',
+}
 EXCLUDED_REPOSITORIES = {
     'Luotopia-Certificates', 'Luotopia-Dist', 'Luotopia-Docs',
     'Luotopia-Skills', 'homebrew-luotopia',
@@ -69,6 +83,11 @@ CANONICAL_REASONS = {
 def source_path(path: str, *, exclude_tests: bool = True) -> bool:
     path = path.replace('\\', '/')
     if set(path.split('/')) & EXCLUDED_PARTS or Path(path).name in EXCLUDED_NAMES:
+        return False
+    if (path.startswith(GENERATED_PREFIXES + THIRD_PARTY_PREFIXES)
+            or path.endswith(GENERATED_SUFFIXES)
+            or Path(path).name in GENERATED_NAMES | THIRD_PARTY_NAMES
+            or path in THIRD_PARTY_PATHS):
         return False
     if exclude_tests and (
         set(part.lower() for part in path.split('/')[:-1]) & TEST_DIRECTORIES

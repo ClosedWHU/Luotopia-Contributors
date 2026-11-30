@@ -38,6 +38,8 @@ Generated **{stamp} UTC+8** from {len(repositories)} repositories.
 The totals below exclude test source paths. `contributor-sloc-no-tests.*` contains
 this default scope; `contributor-sloc.*` includes tests. Both use the same recorded
 repository HEADs and metric v3 rules. Each scope has JSON, CSV and NDJSON exports.
+Both scopes exclude generated outputs and checked-in upstream distributions
+throughout Git history; see the README for the source-path rules.
 
 | Metric | Total |
 | --- | ---: |

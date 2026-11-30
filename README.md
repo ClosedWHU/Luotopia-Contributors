@@ -128,6 +128,26 @@ Tests embedded in production files remain in scope. Existing source extension,
 generated-code and binary exclusions apply to both modes. Commit counts still
 cover all reachable commits.
 
+Both scopes exclude generated outputs and checked-in upstream distributions,
+including their historical paths, edits and deletions:
+
+- OpenAPI clients in `lib/core/api_client/` and the former
+  `packages/luotopia_course_api/` directory.
+- Dart `.g.dart` / `.freezed.dart` outputs, `oss_licenses.dart`, and Flutter
+  `GeneratedPluginRegistrant` / `generated_plugin_registrant` outputs.
+- Hvigor distributions named `hvigorw.js` or `hvigor-wrapper.js`.
+- The vendored `packages/zikzak_inappwebview_macos/` plugin, subsequently
+  replaced by an upstream Git dependency.
+- Third-party `jsencrypt.js`, `crypto-js.min.js` and `tac.min.js` under
+  `assets/webview/tianai/`.
+
+These are source-origin exclusions, independent of author and file size.
+Generators, API schema definitions, first-party adapters, platform integrations,
+database migrations and CI/build scripts remain eligible when their extension
+is in the source list. Local changes inside an excluded upstream distribution
+are also excluded; the metric does not separate an upstream baseline from local
+patches. `--include-tests` restores only tests, not these generated/upstream paths.
+
 Every release publishes both scopes from the same repository HEADs:
 `contributor-sloc-no-tests.*` (default, excludes tests) and `contributor-sloc.*`
 (includes tests), each in JSON/CSV/NDJSON and gzip. JSON carries `exclude_tests`.
