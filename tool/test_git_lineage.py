@@ -163,6 +163,58 @@ class LineageTests(unittest.TestCase):
 
         self.assertEqual(result['cumulative_added_by_author'], {'alice@example.org': 2, 'bob@example.org': 2})
 
+    def test_cli_scopes_replay_test_edits_and_renames_at_the_scope_boundary(self):
+        (self.root / 'tests').mkdir()
+        (self.root / 'a.py').write_text('one\ntwo\n', encoding='utf-8')
+        (self.root / 'tests' / 'unit.py').write_text('first\nsecond\nthird\n', encoding='utf-8')
+        (self.root / 'b_test.go').write_text('test\n', encoding='utf-8')
+        (self.root / 'test-helper.js').write_text('test\n', encoding='utf-8')
+        (self.root / 'foo.test.ts').write_text('test\n', encoding='utf-8')
+        (self.root / 'AppTests.swift').write_text('test\n', encoding='utf-8')
+        (self.root / 'contest.py').write_text('production\n', encoding='utf-8')
+        self.commit('alice')
+        (self.root / 'a.py').write_text('one\nupdated\n', encoding='utf-8')
+        (self.root / 'tests' / 'unit.py').write_text('updated\n', encoding='utf-8')
+        self.commit('bob')
+        self.git('mv', 'a.py', 'tests/moved.py')
+        self.commit('mover')
+        self.git('mv', 'b_test.go', 'production.go')
+        self.commit('promoter')
+        repos = self.base / 'repos.json'
+        repos.write_text('["sample"]', encoding='utf-8')
+        subprocess.run([sys.executable, str(Path(__file__).with_name('aggregate_local_git.py')),
+                        '--sources', str(self.base), '--repos', str(repos),
+                        '--output', str(self.base / 'filtered')], check=True, capture_output=True)
+        filtered = json.loads((self.base / 'filtered.json').read_text(encoding='utf-8'))
+        self.assertTrue(filtered['exclude_tests'])
+        self.assertEqual(filtered['repo_summary'][0]['add'], 2)
+        self.assertEqual(filtered['repo_summary'][0]['cumulative_added_lines'], 4)
+        self.assertEqual(filtered['repo_summary'][0]['cumulative_modified_lines'], 1)
+        self.assertEqual(filtered['repo_summary'][0]['cumulative_removed_lines'], 2)
+        self.assertTrue(filtered['repo_summary'][0]['conservation_verified'])
+        subprocess.run([sys.executable, str(Path(__file__).with_name('aggregate_local_git.py')),
+                        '--sources', str(self.base), '--repos', str(repos),
+                        '--output', str(self.base / 'all'), '--include-tests'], check=True, capture_output=True)
+        inclusive = json.loads((self.base / 'all.json').read_text(encoding='utf-8'))
+        self.assertFalse(inclusive['exclude_tests'])
+        self.assertEqual(inclusive['repo_summary'][0]['add'], 8)
+        self.assertEqual(inclusive['repo_summary'][0]['cumulative_added_lines'], 10)
+        self.assertEqual(inclusive['repo_summary'][0]['cumulative_modified_lines'], 2)
+        self.assertEqual(inclusive['repo_summary'][0]['cumulative_removed_lines'], 2)
+        self.assertEqual(inclusive['repo_summary'][0]['head'], filtered['repo_summary'][0]['head'])
+
+    def test_test_support_paths_are_excluded_without_matching_production_substrings(self):
+        self.assertFalse(source_path('packages/a/integration_test/scenario.dart'))
+        self.assertFalse(source_path('internal/testutils/database.go'))
+        self.assertFalse(source_path('src/androidTest/java/Example.java'))
+        self.assertFalse(source_path('src/__tests__/example.ts'))
+        self.assertFalse(source_path('tool/test_setup.py'))
+        self.assertFalse(source_path('tool/conftest.py'))
+        self.assertFalse(source_path('src/parser.spec.ts'))
+        self.assertTrue(source_path('lib/latest_version.dart'))
+        self.assertTrue(source_path('src/contest.py'))
+        self.assertTrue(source_path('src/testing_service.go'))
+
     def test_conflict_resolution_creates_only_actual_new_lines(self):
         (self.root / 'a.py').write_text('original\n', encoding='utf-8')
         self.commit('alice')

@@ -111,7 +111,28 @@ Run locally:
 
 ```sh
 python3 tool/aggregate_local_git.py --sources sources --repos repos.json --output report
+# Include test source paths:
+python3 tool/aggregate_local_git.py --sources sources --repos repos.json --output report-all --include-tests
 ```
+
+Test source paths are excluded by default, throughout the replay (including
+historical files, deletions and renames across the scope boundary). Classification
+uses directory and filename conventions, not file contents. Directories matched
+case-insensitively are `test`, `tests`, `__tests__`, `integration_test`,
+`integration_tests`, `test_driver`, `testdata`, `fixtures`, `e2e`, `testing`,
+`test_support`, `testutil`, `testutils`, `androidTest`, `unitTest`, `unitTests`
+and `uiTests`. Filenames beginning with `test_` / `test-`, stems ending in
+`_test`, `.test`, `-test`, `_spec`, `.spec`, `-spec` (also plural), CamelCase
+`Test` / `Tests` / `Spec` / `Specs` suffixes, and `conftest.py` are excluded.
+Tests embedded in production files remain in scope. Existing source extension,
+generated-code and binary exclusions apply to both modes. Commit counts still
+cover all reachable commits.
+
+Every release publishes both scopes from the same repository HEADs:
+`contributor-sloc-no-tests.*` (default, excludes tests) and `contributor-sloc.*`
+(includes tests), each in JSON/CSV/NDJSON and gzip. JSON carries `exclude_tests`.
+The release summary uses the default scope. App and homepage select the scope
+through `/api/contributors?excludeTests=true|false` (default `true`).
 
 Behavior checks create isolated Git histories (branches, merge inheritance,
 duplicate content, line deletion and renames) and run the production scanner:

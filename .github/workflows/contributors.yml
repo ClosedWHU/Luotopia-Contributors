@@ -64,7 +64,9 @@ jobs:
         run: python3 -B -m unittest discover -s tool -p 'test_*.py' -v
 
       - name: Aggregate local diffs
-        run: python3 tool/aggregate_local_git.py --sources sources --repos repos.json --output contributor-sloc
+        run: |
+          python3 tool/aggregate_local_git.py --sources sources --repos repos.json --output contributor-sloc-no-tests
+          python3 tool/aggregate_local_git.py --sources sources --repos repos.json --output contributor-sloc --include-tests
 
       - name: Publish report and prune history
         env:
@@ -74,4 +76,4 @@ jobs:
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: contributor-sloc-report
-          path: contributor-sloc.*
+          path: contributor-sloc*.*

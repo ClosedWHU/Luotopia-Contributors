@@ -35,6 +35,10 @@ def release_metadata(report, now, run_id):
 
 Generated **{stamp} UTC+8** from {len(repositories)} repositories.
 
+The totals below exclude test source paths. `contributor-sloc-no-tests.*` contains
+this default scope; `contributor-sloc.*` includes tests. Both use the same recorded
+repository HEADs and metric v3 rules. Each scope has JSON, CSV and NDJSON exports.
+
 | Metric | Total |
 | --- | ---: |
 | Contributors (human + automation) | {humans + bots:,} |
@@ -84,11 +88,13 @@ def obsolete_runs(runs, current_run_id):
 def main():
     repo = os.environ['GITHUB_REPOSITORY']
     run_id = os.environ['GITHUB_RUN_ID']
-    report = json.loads(Path('contributor-sloc.json').read_text(encoding='utf-8'))
+    report = json.loads(Path('contributor-sloc-no-tests.json').read_text(encoding='utf-8'))
     tag, title, notes = release_metadata(report, datetime.now(timezone.utc), run_id)
     notes_path = Path('release-notes.md')
     notes_path.write_text(notes, encoding='utf-8')
-    assets = [Path(f'contributor-sloc.{extension}') for extension in ('json', 'csv', 'ndjson')]
+    assets = [Path(f'{stem}.{extension}')
+              for stem in ('contributor-sloc-no-tests', 'contributor-sloc')
+              for extension in ('json', 'csv', 'ndjson')]
     for asset in assets.copy():
         compressed = Path(f'{asset}.gz')
         compressed.write_bytes(gzip.compress(asset.read_bytes()))

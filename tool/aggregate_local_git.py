@@ -25,6 +25,12 @@ EXCLUDED_REPOSITORIES = {
 }
 BOT_MARKERS = ('bot', 'dependabot', 'renovate', 'claude', 'codex', 'fossabot', 'cloudflare', 'runner@', 'github-actions')
 CUMULATIVE_FIELDS = ('cumulative_added_lines', 'cumulative_modified_lines', 'cumulative_removed_lines')
+TEST_DIRECTORIES = {
+    'test', 'tests', '__tests__', 'integration_test', 'integration_tests',
+    'test_driver', 'testdata', 'fixtures', 'e2e', 'testing', 'test_support',
+    'testutil', 'testutils', 'androidtest', 'unittest', 'unittests', 'uitests',
+}
+TEST_STEM = re.compile(r'^(?:test[_-])|(?:[_\.-](?:test|spec)s?)$|(?:Test|Tests|Spec|Specs)$')
 
 # These are author identities observed in the repository histories. The merge is deliberately
 # explicit: similar names alone are not enough to prove that two people are the same person.
@@ -60,9 +66,15 @@ CANONICAL_REASONS = {
 }
 
 
-def source_path(path: str) -> bool:
+def source_path(path: str, *, exclude_tests: bool = True) -> bool:
     path = path.replace('\\', '/')
     if set(path.split('/')) & EXCLUDED_PARTS or Path(path).name in EXCLUDED_NAMES:
+        return False
+    if exclude_tests and (
+        set(part.lower() for part in path.split('/')[:-1]) & TEST_DIRECTORIES
+        or TEST_STEM.search(Path(path).stem)
+        or Path(path).name == 'conftest.py'
+    ):
         return False
     return Path(path).suffix.lower() in SOURCE_EXTENSIONS
 
@@ -92,6 +104,7 @@ def main() -> int:
     parser.add_argument('--sources', type=Path, required=True)
     parser.add_argument('--repos', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--include-tests', action='store_true', help='Include test source paths (excluded by default)')
     args = parser.parse_args()
     repositories = [
         repository for repository in json.loads(args.repos.read_text(encoding='utf-8'))
@@ -116,7 +129,7 @@ def main() -> int:
             if not row.get('last_commit') or timestamp_key(timestamp) > timestamp_key(row['last_commit']):
                 row['last_commit'] = timestamp
 
-        ledger = scan(root, source_path, author_key, observe_author)
+        ledger = scan(root, lambda path: source_path(path, exclude_tests=not args.include_tests), author_key, observe_author)
         for field, ledger_key in zip(CUMULATIVE_FIELDS, (
                 'cumulative_added_by_author', 'cumulative_modified_by_author', 'cumulative_removed_by_author')):
             for author, count in ledger[ledger_key].items():
@@ -194,6 +207,7 @@ def main() -> int:
         raise RuntimeError(f'Incomplete source checkouts: {unknowns}')
     payload = {
         'metric_version': 3,
+        'exclude_tests': not args.include_tests,
         'metric': 'Cumulative non-merge line changes and Git commit-DAG provenance; rank source lines retained at HEAD',
         'method': {
             'merge_provenance': 'first-parent matching lines, then other parents; only new lines belong to merger',
