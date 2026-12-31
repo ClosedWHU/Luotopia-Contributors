@@ -18,47 +18,38 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
-
-      - name: Restore repository Git caches
-        uses: actions/cache@v6.1.0
         with:
-          path: sources
-          key: contributor-sources-v4
+          persist-credentials: false
 
       - name: Install jq
         run: command -v jq
 
-      - name: Checkout target repositories
+      - name: Fetch target histories
         env:
-          CROSS_REPO_TOKEN: ${{ secrets.CROSS_REPO_TOKEN }}
-          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.CROSS_REPO_TOKEN }}
         run: |
           set -euo pipefail
-          mkdir -p sources
-          token="${CROSS_REPO_TOKEN:-${GITHUB_TOKEN:-}}"
-          if [ -z "$token" ]; then
+          # Private histories must stay on this ephemeral runner, outside Actions caches.
+          mkdir sources
+          if [ -z "$GH_TOKEN" ]; then
             echo 'No checkout token is available. Configure the CROSS_REPO_TOKEN organization secret for private targets.' >&2
             exit 1
           fi
-          while IFS= read -r repository; do
-            if [ -d "sources/${repository}/.git" ]; then
-              git -C "sources/${repository}" remote set-url origin "https://x-access-token:${token}@github.com/ClosedWHU/${repository}.git"
-              git -C "sources/${repository}" fetch --quiet --prune origin "+refs/heads/main:refs/remotes/origin/main"
-            else
-              git -c advice.detachedHead=false clone --quiet --no-tags --no-checkout \
-                "https://x-access-token:${token}@github.com/ClosedWHU/${repository}.git" "sources/${repository}"
-            fi
-            git -C "sources/${repository}" checkout --quiet --detach origin/main
+          # The ledger reads Git objects directly. Keep every ancestor of main,
+          # without materializing working trees or fetching unrelated branches.
+          fetch_history() {
+            local repository="$1"
+            git -c credential.helper='!gh auth git-credential' clone --quiet --no-tags --no-checkout \
+              --single-branch --branch main "https://github.com/ClosedWHU/${repository}.git" "sources/${repository}"
             commit_count=$(git -C "sources/${repository}" rev-list --count HEAD)
             if [ "$commit_count" -le 0 ]; then
               echo "Repository ${repository} has no reachable commits after checkout." >&2
               exit 1
             fi
             echo "${repository}: ${commit_count} commits"
-            # Remove the temporary credential before the sources directory is
-            # saved into the Actions cache.
-            git -C "sources/${repository}" remote set-url origin "https://github.com/ClosedWHU/${repository}.git"
-          done < <(jq -r '.[]' repos.json)
+          }
+          export -f fetch_history
+          jq -r '.[]' repos.json | xargs -n1 -P 3 bash -euc 'fetch_history "$1"' _
 
       - name: Verify Git lineage behavior
         run: python3 -B -m unittest discover -s tool -p 'test_*.py' -v

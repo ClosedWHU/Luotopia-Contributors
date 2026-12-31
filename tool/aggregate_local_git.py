@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+from hashlib import sha256
 import json
 from pathlib import Path
 import re
@@ -21,6 +22,8 @@ EXCLUDED_PARTS = {'.dart_tool', '.git', 'build', 'coverage', 'generated', 'node_
 EXCLUDED_NAMES = {'pubspec.lock', 'package-lock.json', 'yarn.lock', 'pnpm-lock.yaml'}
 # Regenerated outputs and upstream distributions are excluded in both test scopes.
 GENERATED_PREFIXES = ('lib/core/api_client/', 'packages/luotopia_course_api/')
+GENERATED_PATHS = {'lib/schema.d.ts', 'locales/catalogs.ts', 'internal/cli/capabilities_generated.go'}
+ANDROID_STRINGS = re.compile(r'(?:^|/)res/values(?:-[^/]+)?/(?:[^/]+_)?strings\.xml$')
 GENERATED_SUFFIXES = ('.g.dart', '.freezed.dart')
 GENERATED_NAMES = {'oss_licenses.dart', 'generated_plugin_registrant.cc',
                    'generated_plugin_registrant.h', 'GeneratedPluginRegistrant.swift',
@@ -35,7 +38,7 @@ THIRD_PARTY_PATHS = {
 }
 EXCLUDED_REPOSITORIES = {
     'Luotopia-Certificates', 'Luotopia-Dist', 'Luotopia-Docs',
-    'Luotopia-Skills', 'homebrew-luotopia',
+    'Luotopia-Skills', 'homebrew-luotopia', 'Luotopia-i18n', 'ClosedWHU-glossary',
 }
 BOT_MARKERS = ('bot', 'dependabot', 'renovate', 'claude', 'codex', 'fossabot', 'cloudflare', 'runner@', 'github-actions')
 CUMULATIVE_FIELDS = ('cumulative_added_lines', 'cumulative_modified_lines', 'cumulative_removed_lines')
@@ -43,6 +46,7 @@ TEST_DIRECTORIES = {
     'test', 'tests', '__tests__', 'integration_test', 'integration_tests',
     'test_driver', 'testdata', 'fixtures', 'e2e', 'testing', 'test_support',
     'testutil', 'testutils', 'androidtest', 'unittest', 'unittests', 'uitests',
+    'widgettest', 'ohostest', 'runnertests', 'policytests', 'captcha_test',
 }
 TEST_STEM = re.compile(r'^(?:test[_-])|(?:[_\.-](?:test|spec)s?)$|(?:Test|Tests|Spec|Specs)$')
 
@@ -61,6 +65,10 @@ IDENTITY_ALIASES = {
     '2024302072042@whu.edu.cn': 'yangqk12@whu.edu.cn',
 }
 
+# Exact local Git identity from the branch and squash of Luotopia PR #43.
+HSUKQI_LOCAL_ID = 'sha256:aa189a7ed3e727c7026b35542df9f7a5bc9625d619cacb5183df7b111e1f7dfd'
+IDENTITY_ALIASES[HSUKQI_LOCAL_ID] = IDENTITY_ALIASES['hsukqilee@users.noreply.github.com']
+
 CANONICAL_NAMES = {
     'github-actions[bot]': 'github-actions[bot]',
     'team@tsinbei.com': 'Hsukqi Lee',
@@ -75,6 +83,7 @@ CANONICAL_NAMES = {
 }
 
 CANONICAL_REASONS = {
+    'team@tsinbei.com': 'Confirmed Hsukqi Lee aliases including the local Git identity in Luotopia PR #43',
     'i@0x535a.cn': 'user-confirmed replacement for the blocked stephen-zeng account; the separate stephenzeng account is not merged',
     'yangqk12@whu.edu.cn': 'user-confirmed CauchYoung and laplace young are the same contributor, using LaplaceYoung',
 }
@@ -85,6 +94,7 @@ def source_path(path: str, *, exclude_tests: bool = True) -> bool:
     if set(path.split('/')) & EXCLUDED_PARTS or Path(path).name in EXCLUDED_NAMES:
         return False
     if (path.startswith(GENERATED_PREFIXES + THIRD_PARTY_PREFIXES)
+            or path in GENERATED_PATHS or ANDROID_STRINGS.search(path)
             or path.endswith(GENERATED_SUFFIXES)
             or Path(path).name in GENERATED_NAMES | THIRD_PARTY_NAMES
             or path in THIRD_PARTY_PATHS):
@@ -103,7 +113,12 @@ def author_key(name: str, email: str) -> tuple[str, str]:
     if match:
         return match.group(1), match.group(1)
     label = name.strip() or email.strip() or 'anonymous'
-    return email.lower().strip() or label.lower(), label
+    identity = email.lower().strip() or label.lower()
+    if email and identity.endswith('.local'):
+        fingerprint = 'sha256:' + sha256(identity.encode()).hexdigest()
+        if fingerprint in IDENTITY_ALIASES:
+            return fingerprint, label
+    return identity, label
 
 
 def is_bot(name: str, email: str) -> bool:

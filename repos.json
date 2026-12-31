@@ -1,13 +1,15 @@
 [
   "WHU-Calendar",
   "Luotopia",
+  "Luotopia-Auth",
+  "Luotopia-Web",
+  "Luotopia-WebKit",
+  "Luotopia-Promo",
   "Luotopia-app",
   "Luotopia-Server",
-  "Luotopia-Docs",
   "Luotopia-Watch",
   "Luotopia-Proxy",
   "Luotopia-Ops",
   "Luotopia-Toolkit",
-  "Luotopia-CLI",
-  "Luotopia-Skills"
+  "Luotopia-CLI"
 ]

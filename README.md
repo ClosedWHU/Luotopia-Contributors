@@ -2,6 +2,10 @@
 
 This repository aggregates contributor source-line changes across the selected
 ClosedWHU repositories using only local Git history inside GitHub Actions.
+`repos.json` drives history retrieval and aggregation. It includes `Luotopia-Auth`,
+`Luotopia-Web`, `Luotopia-WebKit` and `Luotopia-Promo`. The existing source
+extension list covers TypeScript, TSX, Python and Swift, including Promo's
+render scripts. Media assets, CSS and `.mjs` files remain outside that list.
 The repository itself is excluded from the target list. `Luotopia-i18n` and
 `ClosedWHU-glossary` are also excluded; `WHU-Calendar` is included explicitly.
 Distribution-only and documentation-only repositories are also excluded:
@@ -75,8 +79,16 @@ human and automation identities. Claude, Codex, Dependabot, GitHub Actions,
 release bots, Fossa/Cloudflare bots, and self-hosted runners are classified as
 `bot` and receive their own ranking instead of being mixed with people.
 
-The workflow checks out every target with full history, runs the local scanner,
-and uploads JSON, CSV, NDJSON and their gzip versions as a persistent Release
+Aliases merge only explicitly identified Git author keys. The local identity
+linked to Hsukqi Lee by the matching trees in [Luotopia PR #43](https://github.com/ClosedWHU/Luotopia/pull/43)
+uses the SHA-256 fingerprint of its trimmed, lowercase UTF-8 address in
+the alias table and member list. The primary ID stays stable for profile
+lookups. A matching display name alone never joins two contributors.
+
+The workflow fetches the full history of each target's `main` branch on an
+ephemeral runner, up to three repositories at once. It reads Git objects
+directly without checking out files or caching private repositories in Actions.
+It uploads JSON, CSV, NDJSON and their gzip versions as a persistent Release
 and the `contributor-sloc-report` artifact.
 Private target repositories require the organization secret
 `CROSS_REPO_TOKEN` with read access. Public repositories can use the workflow
@@ -120,8 +132,9 @@ historical files, deletions and renames across the scope boundary). Classificati
 uses directory and filename conventions, not file contents. Directories matched
 case-insensitively are `test`, `tests`, `__tests__`, `integration_test`,
 `integration_tests`, `test_driver`, `testdata`, `fixtures`, `e2e`, `testing`,
-`test_support`, `testutil`, `testutils`, `androidTest`, `unitTest`, `unitTests`
-and `uiTests`. Filenames beginning with `test_` / `test-`, stems ending in
+`test_support`, `testutil`, `testutils`, `androidTest`, `unitTest`, `unitTests`,
+`uiTests`, `widgetTest`, `ohosTest`, `RunnerTests`, `PolicyTests` and
+`captcha_test`. Filenames beginning with `test_` / `test-`, stems ending in
 `_test`, `.test`, `-test`, `_spec`, `.spec`, `-spec` (also plural), CamelCase
 `Test` / `Tests` / `Spec` / `Specs` suffixes, and `conftest.py` are excluded.
 Tests embedded in production files remain in scope. Existing source extension,
@@ -133,6 +146,11 @@ including their historical paths, edits and deletions:
 
 - OpenAPI clients in `lib/core/api_client/` and the former
   `packages/luotopia_course_api/` directory.
+- Generated Web API declarations (`lib/schema.d.ts`), locale imports
+  (`locales/catalogs.ts`) and CLI capabilities (`internal/cli/capabilities_generated.go`).
+- Translation resources including Android `res/values*/strings.xml` and
+  `*_strings.xml`. JSON, ARB and Apple `.strings` catalogs already fall outside
+  the extension list. Handwritten locale loaders and providers count as source.
 - Dart `.g.dart` / `.freezed.dart` outputs, `oss_licenses.dart`, and Flutter
   `GeneratedPluginRegistrant` / `generated_plugin_registrant` outputs.
 - Hvigor distributions named `hvigorw.js` or `hvigor-wrapper.js`.
